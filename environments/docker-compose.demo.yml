@@ -1,0 +1,24 @@
+# Demo-laag bovenop upstream (geladen via COMPOSE_FILE in .env).
+# - Officieel image i.p.v. eigen build: de repo-Dockerfile kopieert site-packages over het
+#   basisimage heen, waardoor charset_normalizer 3.4.4 + 3.5.2 door elkaar staan en crasht.
+#   Zonder plugins voegt de eigen build niets toe (config en jobs worden gemount).
+# - PostgreSQL 17: Nautobot 3 vereist >= 14, de repo zet 13.
+# - Echte healthcheck: de repo gebruikt `true`, dat maskeert crashes.
+# - Alleen op localhost.
+x-official: &official
+  image: "ghcr.io/nautobot/nautobot:${NAUTOBOT_VERSION}-py${PYTHON_VER}"
+  build: !reset null
+services:
+  nautobot:
+    <<: *official
+    ports: !override
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health/', timeout=5)"]
+      start_period: "120s"
+  celery_worker:
+    <<: *official
+  celery_beat:
+    <<: *official
+  db:
+    image: "postgres:17-alpine"
